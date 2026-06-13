@@ -1,0 +1,32 @@
+services:
+  kali-server:
+    build:
+      context: .
+      dockerfile: docker/kali-server/Dockerfile
+    image: mcp-kali-server:safe-lab
+    container_name: mcp-kali-server-safe-lab
+    environment:
+      SAFE_LAB: "true"
+      SAFE_LAB_BIND_HOST: "0.0.0.0"
+      API_PORT: "5000"
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - .:/opt/mcp-kali-server
+    restart: unless-stopped
+
+  kali-server-red:
+    build:
+      context: .
+      dockerfile: docker/kali-server/Dockerfile
+    image: mcp-kali-server:red
+    container_name: mcp-kali-server-red
+    environment:
+      SAFE_LAB: "false"
+      API_HOST: "0.0.0.0"
+      API_PORT: "5001"
+    ports:
+      - "${KALI_RED_BIND_IP}:5001:5001"
+    volumes:
+      - .:/opt/mcp-kali-server
+    restart: unless-stopped
