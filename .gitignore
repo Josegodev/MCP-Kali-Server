@@ -236,3 +236,9 @@ scan_results/
 exploit_output/
 /.VSCodeCounter
 /tmp
+
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.log

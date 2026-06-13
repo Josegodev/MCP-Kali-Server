@@ -123,6 +123,15 @@ mcp-server/
 - **Session Isolation**: Independent session management
 - **Error Handling**: Comprehensive error detection and reporting
 
+### Local Safe Lab Mode
+- `SAFE_LAB=true` forces the Kali API server to bind to `127.0.0.1`.
+- In this mode, SSH manager routes, reverse shell routes, target shell file routes,
+  interactive commands, shell metacharacters, and timeouts above 30 seconds are
+  blocked.
+- See [HARDENING_LOCAL.md](./HARDENING_LOCAL.md) for local validation commands and
+  port checks.
+- When running inside Docker, the container may bind internally to 0.0.0.0, while docker-compose restricts host exposure to 127.0.0.1.
+
 ### 📊 Performance Optimization
 - **Chunked Transfers**: Optimized for large file operations
 - **Automatic Method Selection**: Smart selection based on file size

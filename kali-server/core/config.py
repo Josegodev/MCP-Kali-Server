@@ -8,12 +8,25 @@ import sys
 # Version information
 VERSION = "0.2.1"
 
+TRUE_VALUES = ("1", "true", "yes", "y")
+
+def env_flag(name: str, default: str = "0") -> bool:
+    """Read a boolean-like environment variable."""
+    return os.environ.get(name, default).lower() in TRUE_VALUES
+
 # Configuration
 API_PORT = int(os.environ.get("API_PORT", 5000))
-DEBUG_MODE = os.environ.get("DEBUG_MODE", "0").lower() in ("1", "true", "yes", "y")
-TEST_MODE = os.environ.get("TEST_MODE", "0").lower() in ("1", "true", "yes", "y")
-COMMAND_TIMEOUT = 300  # 5 minutes default timeout
+SAFE_LAB = env_flag("SAFE_LAB")
+API_HOST = "127.0.0.1" if SAFE_LAB else os.environ.get("API_HOST", "0.0.0.0")
+DEBUG_MODE = env_flag("DEBUG_MODE")
+TEST_MODE = env_flag("TEST_MODE")
+SAFE_LAB_MAX_TIMEOUT = 30
+COMMAND_TIMEOUT = int(os.environ.get("COMMAND_TIMEOUT", 300))  # 5 minutes default timeout
+if SAFE_LAB:
+    COMMAND_TIMEOUT = min(COMMAND_TIMEOUT, SAFE_LAB_MAX_TIMEOUT)
 BLOCKING_TIMEOUT = int(os.environ.get("BLOCKING_TIMEOUT", 5))  # seconds - if no output in this time, consider it blocking
+if SAFE_LAB:
+    BLOCKING_TIMEOUT = min(BLOCKING_TIMEOUT, SAFE_LAB_MAX_TIMEOUT)
 
 # Configure logging
 logging.basicConfig(

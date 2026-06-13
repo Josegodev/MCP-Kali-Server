@@ -3,7 +3,7 @@ Core modules for Kali Server.
 Contains configuration, session managers and core functionality.
 """
 
-from .config import API_PORT, DEBUG_MODE, COMMAND_TIMEOUT, VERSION, logger, active_sessions, active_ssh_sessions
+from .config import API_HOST, API_PORT, DEBUG_MODE, SAFE_LAB, COMMAND_TIMEOUT, VERSION, logger, active_sessions, active_ssh_sessions
 from .command_executor import CommandExecutor, execute_command
 
 # Import Unix-specific modules conditionally
@@ -18,7 +18,7 @@ except ImportError:
     ssh_available = False
 
 __all__ = [
-    'API_PORT', 'DEBUG_MODE', 'COMMAND_TIMEOUT', 'VERSION', 'logger', 
+    'API_HOST', 'API_PORT', 'DEBUG_MODE', 'SAFE_LAB', 'COMMAND_TIMEOUT', 'VERSION', 'logger',
     'active_sessions', 'active_ssh_sessions',
     'CommandExecutor', 'execute_command'
 ]

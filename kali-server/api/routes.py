@@ -7,7 +7,7 @@ import traceback
 import queue
 import threading
 from flask import Flask, request, jsonify, Response, stream_with_context
-from core.config import logger, active_sessions, active_ssh_sessions, VERSION, BLOCKING_TIMEOUT
+from core.config import logger, active_sessions, active_ssh_sessions, VERSION, BLOCKING_TIMEOUT, SAFE_LAB
 from core.ssh_manager import SSHSessionManager
 from core.reverse_shell_manager import ReverseShellManager
 from core.command_executor import execute_command, stream_command_execution
@@ -37,8 +37,33 @@ def sse_response(generator):
         },
     )
 
+
+SAFE_LAB_BLOCKED_PREFIXES = (
+    ("/api/ssh", "SSH Manager"),
+    ("/api/reverse-shell", "Reverse Shell Manager"),
+    ("/api/target", "Reverse Shell target file operations"),
+)
+
 def setup_routes(app: Flask):
     """Setup all API routes for the Flask application."""
+
+    @app.before_request
+    def enforce_safe_lab_routes():
+        """Block manager routes that are intentionally disabled in SAFE_LAB."""
+        if not SAFE_LAB:
+            return None
+
+        for prefix, component in SAFE_LAB_BLOCKED_PREFIXES:
+            if request.path.startswith(prefix):
+                logger.warning(f"{component} request blocked by SAFE_LAB: {request.path}")
+                return jsonify({
+                    "success": False,
+                    "error": f"{component} is disabled while SAFE_LAB=true",
+                    "blocked": True,
+                    "safe_lab": True,
+                }), 403
+
+        return None
     
     # Health check
     @app.route("/health", methods=["GET"])
@@ -61,6 +86,7 @@ def setup_routes(app: Flask):
                 "status": "healthy",
                 "message": "Kali Linux Tools API Server is running",
                 "version": VERSION,
+                "safe_lab": SAFE_LAB,
                 "all_essential_tools_available": all_ok,
                 "tools_status": status,
             })

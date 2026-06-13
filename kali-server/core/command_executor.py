@@ -4,7 +4,84 @@
 import subprocess
 import threading
 from typing import Dict, Any, Callable
-from .config import logger, COMMAND_TIMEOUT
+from .config import COMMAND_TIMEOUT, SAFE_LAB, SAFE_LAB_MAX_TIMEOUT, logger
+
+
+SHELL_METACHARACTER_PATTERNS = (";", "&&", "||", "|", "`", "$(", ">", "<")
+INTERACTIVE_COMMANDS = {
+    "bash",
+    "sh",
+    "zsh",
+    "fish",
+    "python",
+    "python3",
+    "ipython",
+    "perl",
+    "ruby",
+    "php",
+    "ssh",
+    "scp",
+    "sftp",
+    "nc",
+    "netcat",
+    "telnet",
+    "ftp",
+    "pwncat",
+    "rlwrap",
+    "msfconsole",
+}
+
+
+def _cap_timeout(timeout: int) -> int:
+    """Keep SAFE_LAB command timeouts at or below the configured maximum."""
+    try:
+        parsed_timeout = int(timeout)
+    except (TypeError, ValueError):
+        parsed_timeout = COMMAND_TIMEOUT
+
+    if SAFE_LAB:
+        return min(parsed_timeout, SAFE_LAB_MAX_TIMEOUT)
+
+    return parsed_timeout
+
+
+def _tool_name(command: str) -> str:
+    """Extract the executable name from a shell command string."""
+    command_parts = command.strip().split()
+    if not command_parts:
+        return ""
+
+    return command_parts[0].split("/")[-1]
+
+
+def _safe_lab_command_rejection(command: str) -> Dict[str, Any]:
+    """Return a rejection result when a SAFE_LAB command violates policy."""
+    tool_name = _tool_name(command)
+
+    if tool_name in INTERACTIVE_COMMANDS:
+        return {
+            "success": False,
+            "error": f"Command '{tool_name}' is blocked because SAFE_LAB forbids interactive commands.",
+            "stdout": "",
+            "stderr": "",
+            "return_code": -1,
+            "blocked": True,
+            "safe_lab": True,
+        }
+
+    for pattern in SHELL_METACHARACTER_PATTERNS:
+        if pattern in command:
+            return {
+                "success": False,
+                "error": f"Command is blocked because SAFE_LAB forbids shell metacharacter '{pattern}'.",
+                "stdout": "",
+                "stderr": "",
+                "return_code": -1,
+                "blocked": True,
+                "safe_lab": True,
+            }
+
+    return {}
 
 
 class CommandExecutor:
@@ -12,7 +89,7 @@ class CommandExecutor:
     
     def __init__(self, command: str, timeout: int = COMMAND_TIMEOUT):
         self.command = command
-        self.timeout = timeout
+        self.timeout = _cap_timeout(timeout)
         self.process = None
         self.stdout_data = ""
         self.stderr_data = ""
@@ -217,6 +294,12 @@ def execute_command(command: str, on_output: Callable[[str, str], None] = None, 
 
     tool_name = command_parts[0]
 
+    if SAFE_LAB:
+        rejection = _safe_lab_command_rejection(command)
+        if rejection:
+            logger.warning(rejection["error"])
+            return rejection
+
     # Check if the tool is blocked
     if is_blocked_tool(tool_name):
         logger.warning(f"Command '{tool_name}' is not allowed. Use the appropriate manager.")
@@ -232,6 +315,7 @@ def execute_command(command: str, on_output: Callable[[str, str], None] = None, 
     # Get tool-specific timeout if not provided
     if timeout is None:
         timeout = get_tool_timeout(tool_name)
+    timeout = _cap_timeout(timeout)
 
     # Check if the tool requires streaming
     requires_streaming = is_streaming_tool(tool_name)

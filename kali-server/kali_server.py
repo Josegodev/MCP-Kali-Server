@@ -16,7 +16,7 @@ import sys
 from flask import Flask
 
 # Import configuration and modules
-from core.config import API_PORT, DEBUG_MODE, TEST_MODE, VERSION, logger
+from core.config import API_HOST, API_PORT, DEBUG_MODE, SAFE_LAB, TEST_MODE, VERSION, logger
 from api.routes import setup_routes
 from core.docker_manager import docker_manager
 
@@ -146,9 +146,12 @@ def main():
     logger.info("="*60)
     logger.info(f"Kali Linux Tools API Server v{VERSION}")
     logger.info("="*60)
-    logger.info(f"Starting server on port {API_PORT}")
+    server_host = os.environ.get("SAFE_LAB_BIND_HOST", "127.0.0.1") if SAFE_LAB else API_HOST
+
+    logger.info(f"Starting server on {server_host}:{API_PORT}")
     logger.info(f"Debug mode: {DEBUG_MODE}")
     logger.info(f"Test mode: {TEST_MODE}")
+    logger.info(f"Safe lab mode: {SAFE_LAB}")
     
     # Display network interfaces
     from core.config import display_network_interfaces
@@ -160,8 +163,14 @@ def main():
         logger.info("   - Web: localhost:8080 (Apache2 with vulnerable PHP apps)")
         logger.info("   - Reverse shell ports: 4444, 4445")
     logger.info("Available modules:")
-    logger.info("  - SSH Manager: SSH session management")
-    logger.info("  - Reverse Shell Manager: Reverse shell handling")
+    if SAFE_LAB:
+        logger.info("  - SSH Manager: disabled by SAFE_LAB")
+        logger.info("  - Reverse Shell Manager: disabled by SAFE_LAB")
+        logger.info("  - Command execution: shell metacharacters and interactive commands are blocked")
+        logger.info("  - Command timeouts: capped at 30 seconds")
+    else:
+        logger.info("  - SSH Manager: SSH session management")
+        logger.info("  - Reverse Shell Manager: Reverse shell handling")
     logger.info("  - Kali Tools: Network scanning and penetration testing tools")
     logger.info("  - File Operations: File upload/download operations")
     logger.info("  - API Routes: RESTful API endpoints")
@@ -171,7 +180,7 @@ def main():
     
     try:
         # Start the Flask server
-        app.run(host="0.0.0.0", port=API_PORT, debug=DEBUG_MODE)
+        app.run(host=server_host, port=API_PORT, debug=DEBUG_MODE)
     except KeyboardInterrupt:
         logger.info("Server interrupted by user")
         signal_handler(signal.SIGINT, None)

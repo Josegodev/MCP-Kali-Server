@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tool configuration for command execution behavior."""
 
+from .config import SAFE_LAB, SAFE_LAB_MAX_TIMEOUT
+
 # Tools that require streaming output (will enable real-time output streaming)
 STREAMING_TOOLS = [
     "ffuf",
@@ -48,7 +50,11 @@ def get_tool_timeout(tool_name: str) -> int:
     Returns:
         Timeout in seconds
     """
-    return TOOL_TIMEOUTS.get(tool_name, TOOL_TIMEOUTS["default"])
+    timeout = TOOL_TIMEOUTS.get(tool_name, TOOL_TIMEOUTS["default"])
+    if SAFE_LAB:
+        return min(timeout, SAFE_LAB_MAX_TIMEOUT)
+
+    return timeout
 
 def is_streaming_tool(tool_name: str) -> bool:
     """
